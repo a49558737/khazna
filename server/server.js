@@ -218,6 +218,40 @@ function userRoutes(req, res, b, uid, url) {
     res.writeHead(200,{'Content-Type':'image/'+path.extname(pg.file).slice(1)});
     return res.end(fs.readFileSync(path.join(DATA_DIR,'pages',pg.file)));
   }
+  if (m==='POST' && p==='/api/pages/read') {
+    const pg = db.prepare('SELECT * FROM pages WHERE id=? AND user_id=?').get(b.page_id,uid);
+    if (!pg) return json(res,404,{error:'الصفحة مش موجودة'});
+    if (!process.env.GEMINI_API_KEY) return json(res,400,{error:'قراءة الذكاء الاصطناعي لسه مش مفعلة'});
+    (async()=>{
+      try{
+        const img = fs.readFileSync(path.join(DATA_DIR,'pages',pg.file)).toString('base64');
+        const mime = 'image/'+path.extname(pg.file).slice(1).replace('jpg','jpeg');
+        const clients = db.prepare('SELECT name FROM clients WHERE user_id=?').all(uid).map(c=>c.name).join('، ');
+        const hw = db.prepare('SELECT wrong,right FROM handwriting WHERE user_id=? ORDER BY id DESC LIMIT 50').all(uid)
+          .map(h=>`«${h.wrong}» معناها «${h.right}»`).join('؛ ');
+        const prompt = `اقرأ صفحة دفتر خزينة مكتوبة بخط اليد بالعربية. استخرج كل حركة: اسم العميل، النوع (in وارد / out منصرف)، المبلغ رقمًا، التاريخ بصيغة YYYY-MM-DD (لو مش مكتوب استخدم ${today()})، الخزنة (cash كاش / vodafone فودافون كاش، الافتراضي cash)، ملاحظات. لو أي جزء مش واضح متخمنش: حط unclear=true وسبب في unclear_reason. أسماء عملاء معروفين: ${clients||'لا يوجد'}. تصحيحات خط سابقة: ${hw||'لا يوجد'}. رد JSON فقط: {"entries":[{"client_name":"","kind":"in","amount":0,"date":"","account":"cash","notes":"","unclear":false,"unclear_reason":""}]}`;
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+process.env.GEMINI_API_KEY,{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:img}}]}],
+            generationConfig:{response_mime_type:'application/json'}})});
+        const d = await r.json();
+        const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) return json(res,502,{error:'القراءة فشلت، جرب تاني'});
+        const entries = JSON.parse(text).entries||[];
+        const accs = db.prepare('SELECT * FROM accounts WHERE user_id=? ORDER BY id').all(uid);
+        db.prepare('DELETE FROM page_entries WHERE page_id=? AND user_id=? AND approved=0').run(pg.id,uid);
+        for (const e of entries){
+          const acc = accs.find(a=>a.kind===(e.account||'cash'))||accs[0];
+          db.prepare(`INSERT INTO page_entries(page_id,user_id,client_name,kind,amount,date,account_id,notes,unclear,unclear_reason)
+            VALUES(?,?,?,?,?,?,?,?,?,?)`).run(pg.id,uid,e.client_name||'',e.kind==='in'?'in':'out',+e.amount||0,
+            e.date||today(),acc.id,e.notes||'',e.unclear?1:0,e.unclear_reason||'');
+        }
+        db.prepare('UPDATE pages SET status=? WHERE id=?').run('قيد المراجعة',pg.id);
+        json(res,200,{read:entries.length});
+      }catch(err){ json(res,502,{error:'القراءة فشلت: '+err.message}); }
+    })();
+    return;
+  }
   if (m==='POST' && p==='/api/pages/entry') {
     if (b.id) db.prepare(`UPDATE page_entries SET client_name=?,kind=?,amount=?,date=?,account_id=?,notes=?,unclear=? WHERE id=? AND user_id=? AND approved=0`)
       .run(b.client_name,b.kind,+b.amount||0,b.date,b.account_id,b.notes||'',b.unclear?1:0,b.id,uid);
