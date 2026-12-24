@@ -97,8 +97,9 @@ async function showHome(){if(!token)return;
  $('#dailyCard').innerHTML=`<b>رصيد مبلغ اليوم</b> (كاش بس)
   ${h.daily?`<div>مبلغ اليوم ${fmt(h.daily.amount)} + وارد كاش ${fmt(h.daily.cashIn)} − منصرف كاش ${fmt(h.daily.cashOut)} = <b>${fmt(h.daily.balance)}</b></div>`:''}
   <div class="row" style="margin-top:6px"><div><label>مبلغ اليوم</label><input id="dAmt" inputmode="decimal" value="${h.daily?h.daily.amount:''}"></div>
-  <div><label>&nbsp;</label><button class="btn2" id="dSave" style="width:100%">حفظ مبلغ اليوم</button></div></div>`;
- $('#dSave').onclick=async()=>{await api('/api/daily',{method:'POST',body:{amount:+$('#dAmt').value,date:todayStr}});showHome();};
+  <div><label>التاريخ</label><input id="dDate" type="date" value="${todayStr}"></div></div>
+  <button class="btn2" id="dSave" style="width:100%;margin-top:6px">حفظ مبلغ اليوم</button>`;
+ $('#dSave').onclick=async()=>{await api('/api/daily',{method:'POST',body:{amount:+$('#dAmt').value,date:$('#dDate').value||todayStr}});showHome();};
 }
 function chips(id,items,val){return `<div class="chips" id="${id}">`+items.map(([v,l])=>
  `<button class="chip ${v===val?'on':''}" data-v="${v}">${l}</button>`).join('')+'</div>';}
