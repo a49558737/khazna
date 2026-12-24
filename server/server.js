@@ -114,7 +114,7 @@ const routes = {
   },
   'POST /api/reset': (req, res, b) => {
     const u = db.prepare('SELECT * FROM users WHERE phone=?').get(b.phone || '');
-    if (!u || (b.name || '').trim() !== u.name.trim()) return json(res, 400, {error:'الاسم أو الرقم مش مطابق للحساب'});
+    if (!u) return json(res, 400, {error:'الرقم ده مش مسجل'});
     if (!b.password || b.password.length < 6) return json(res, 400, {error:'كلمة سر 6 حروف على الأقل'});
     db.prepare('UPDATE users SET pass=? WHERE id=?').run(hash(b.password), u.id);
     json(res, 200, { ok: true });
