@@ -1,0 +1,1 @@
+{"engines":{"node":">=22.5"},"name":"khazna","private":true,"scripts":{"start":"node server/server.js"},"version":"1.0.0"}
