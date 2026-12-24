@@ -45,6 +45,7 @@ img.page{width:100%;border-radius:10px;border:1px solid #d7e3d7}
  <p class="err" id="aErr"></p>
  <button class="btn" id="aBtn">دخول</button>
  <p style="text-align:center"><a href="#" id="aSwitch">معندكش حساب؟ اعمل حساب جديد</a></p>
+ <p style="text-align:center"><a href="#" id="aForgot">نسيت كلمة السر؟</a></p>
 </section>
 
 <section id="home" class="hidden">
@@ -81,6 +82,12 @@ $('#aBtn').onclick=async()=>{try{
   name:$('#aName').value,phone:$('#aPhone').value.trim(),password:$('#aPass').value}});
  token=d.token;localStorage.setItem('khazna_token',token);localStorage.setItem('khazna_name',d.name);showHome();
 }catch(e){$('#aErr').textContent=e.message;}};
+$('#aForgot').onclick=async e=>{e.preventDefault();try{
+ const name=prompt('اكتب اسمك زي ما سجلته بالظبط'); if(!name)return;
+ const password=prompt('اكتب كلمة سر جديدة 6 حروف على الأقل'); if(!password)return;
+ await api('/api/reset',{method:'POST',body:{name,phone:$('#aPhone').value.trim(),password}});
+ $('#aErr').textContent='اتغيرت كلمة السر، ادخل بيها دلوقتي';
+}catch(err){$('#aErr').textContent=err.message;}};
 $('#logout').onclick=()=>{token=null;localStorage.removeItem('khazna_token');location.reload();};
 $('#back').onclick=showHome;
 document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>openView(t.dataset.go));
