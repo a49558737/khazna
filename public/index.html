@@ -258,6 +258,7 @@ async function openView(v){await loadRefs();
     <div class="row"><div><label>الخزنة</label><select id="peAcc${pg.id}">${accounts.map(a=>
       `<option value="${a.id}">${a.name}</option>`).join('')}</select></div>
     <div><label>المبلغ</label><input id="peAmt${pg.id}" inputmode="decimal"></div></div>
+    <button class="btn2" data-read="${pg.id}">📷 اقرأ الصفحة بالذكاء الاصطناعي</button>
     <button class="btn2" data-eadd="${pg.id}">إضافة قيد</button>
     <div class="chips" style="margin-top:8px">
      <button class="chip" data-appr="${pg.id}" data-k="">اعتماد الكل</button>
@@ -271,6 +272,9 @@ async function openView(v){await loadRefs();
     await api('/api/pages/entry',{method:'POST',body:{page_id:+id,client_name:$('#peName'+id).value,
      kind:chipVal('peK'+id),amount:+$('#peAmt'+id).value,date:$('#peDate'+id).value,
      account_id:+$('#peAcc'+id).value,notes:$('#peNotes'+id).value}});render();});
+   document.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{b.textContent='بيقرأ...';
+    try{const r=await api('/api/pages/read',{method:'POST',body:{page_id:+b.dataset.read}});
+     alert(`اتقرأ ${r.read} قيد، راجعهم واعتمد الصح`);}catch(e){alert(e.message);}render();});
    document.querySelectorAll('[data-edel]').forEach(b=>b.onclick=async()=>{
     await api('/api/pages/entry/delete',{method:'POST',body:{id:+b.dataset.edel}});render();});
    document.querySelectorAll('[data-appr]').forEach(b=>b.onclick=async()=>{
