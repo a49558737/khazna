@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>برنامج الخزنة</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,'Segoe UI',Tahoma,sans-serif}
+body{margin:0;background:#f4f6f4;color:#14261a;font-size:15px}
+header{background:#14532d;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px} header button{background:#ffffff22;color:#fff;border:0;border-radius:8px;padding:6px 10px}
+main{padding:10px;max-width:640px;margin:auto}
+.boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:10px}
+.box{background:#fff;border:1px solid #d7e3d7;border-radius:10px;padding:6px 8px;text-align:center}
+.box small{display:block;color:#5b6b5b;font-size:11px}.box b{font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:#fff;border:1px solid #d7e3d7;border-radius:12px;padding:16px 4px;text-align:center;font-weight:700;cursor:pointer}
+.tile span{display:block;font-size:22px}
+.card{background:#fff;border:1px solid #d7e3d7;border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+label{font-size:12px;color:#5b6b5b;display:block;margin-bottom:2px}
+input,select,textarea{width:100%;padding:9px;border:1px solid #c9d6c9;border-radius:8px;font-size:15px;background:#fff}
+.btn{background:#14532d;color:#fff;border:0;border-radius:10px;padding:12px;width:100%;font-size:16px;font-weight:700;cursor:pointer}
+.btn2{background:#e8f0e8;color:#14532d;border:1px solid #b9cfb9;border-radius:8px;padding:8px 12px;cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{border:1px solid #b9cfb9;background:#fff;border-radius:20px;padding:6px 12px;cursor:pointer}
+.chip.on{background:#14532d;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+th{background:#14532d;color:#fff;padding:6px 3px;border:1px solid #0d3a1f}
+td{border:1px solid #d7e3d7;padding:5px 3px;text-align:center;vertical-align:top}
+tfoot td{font-weight:800;background:#eef5ee}
+.in{color:#15803d;font-weight:700}.out{color:#b91c1c;font-weight:700}
+.err{color:#b91c1c;font-weight:700}.ok{color:#15803d;font-weight:700}
+.hidden{display:none}.back{background:none;border:0;color:#14532d;font-weight:700;cursor:pointer;padding:4px 0}
+.suggest{position:relative}.suggest ul{position:absolute;z-index:9;background:#fff;border:1px solid #c9d6c9;border-radius:8px;list-style:none;margin:2px 0;padding:0;width:100%;max-height:200px;overflow:auto}
+.suggest li{padding:9px;cursor:pointer;border-bottom:1px solid #eef2ee}
+img.page{width:100%;border-radius:10px;border:1px solid #d7e3d7}
+.badge{background:#fef3c7;border-radius:8px;padding:1px 6px;font-size:11px}
+</style></head><body>
+<header><b>برنامج الخزنة</b><span id="who"></span><button id="logout" class="hidden">خروج</button></header>
+<main>
+<section id="auth" class="card">
+ <h3 id="authTitle">تسجيل الدخول</h3>
+ <div id="nameRow" class="hidden"><label>الاسم</label><input id="aName"></div>
+ <label>رقم الموبايل</label><input id="aPhone" inputmode="tel">
+ <label>كلمة السر</label><input id="aPass" type="password">
+ <p class="err" id="aErr"></p>
+ <button class="btn" id="aBtn">دخول</button>
+ <p style="text-align:center"><a href="#" id="aSwitch">معندكش حساب؟ اعمل حساب جديد</a></p>
+</section>
+
+<section id="home" class="hidden">
+ <div class="boxes" id="boxes"></div>
+ <div class="card" id="dailyCard"></div>
+ <div class="tiles">
+  <div class="tile" data-go="entry-in"><span>⬇️</span>وارد</div>
+  <div class="tile" data-go="entry-out"><span>⬆️</span>منصرف</div>
+  <div class="tile" data-go="search"><span>🔎</span>بحث</div>
+  <div class="tile" data-go="movement"><span>📒</span>حركة الخزينة</div>
+  <div class="tile" data-go="clients"><span>👥</span>العملاء</div>
+  <div class="tile" data-go="accounts"><span>🏦</span>الحسابات</div>
+  <div class="tile" data-go="edit"><span>✏️</span>التعديل</div>
+  <div class="tile" data-go="daftar"><span>📷</span>الدفتر</div>
+ </div>
+</section>
+
+<section id="view" class="hidden"><button class="back" id="back">→ رجوع</button><div id="viewBody"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), fmt=n=>(+n||0).toLocaleString('ar-EG');
+let token=localStorage.getItem('khazna_token'), accounts=[], clients=[], todayStr=new Date().toISOString().slice(0,10);
+async function api(path,opt={}){const r=await fetch(path,{method:opt.method||'GET',
+ headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+ body:opt.body?JSON.stringify(opt.body):undefined});
+ const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||'حصلت مشكلة'); return d;}
+let registerMode=false;
+$('#aSwitch').onclick=e=>{e.preventDefault();registerMode=!registerMode;
+ $('#authTitle').textContent=registerMode?'حساب جديد':'تسجيل الدخول';
+ $('#aBtn').textContent=registerMode?'اعمل الحساب':'دخول';
+ $('#nameRow').classList.toggle('hidden',!registerMode);};
+$('#aBtn').onclick=async()=>{try{
+ const d=await api(registerMode?'/api/register':'/api/login',{method:'POST',body:{
+  name:$('#aName').value,phone:$('#aPhone').value.trim(),password:$('#aPass').value}});
+ token=d.token;localStorage.setItem('khazna_token',token);localStorage.setItem('khazna_name',d.name);showHome();
+}catch(e){$('#aErr').textContent=e.message;}};
+$('#logout').onclick=()=>{token=null;localStorage.removeItem('khazna_token');location.reload();};
+$('#back').onclick=showHome;
+document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>openView(t.dataset.go));
+
+async function loadRefs(){const h=await api('/api/home');accounts=h.accounts;
+ clients=(await api('/api/clients')).clients;return h;}
+async function showHome(){if(!token)return;
+ $('#auth').classList.add('hidden');$('#view').classList.add('hidden');$('#home').classList.remove('hidden');
+ $('#logout').classList.remove('hidden');$('#who').textContent=localStorage.getItem('khazna_name')||'';
+ const h=await loadRefs();
+ $('#boxes').innerHTML=`<div class="box"><small>إجمالي الخزنة</small><b>${fmt(h.total)}</b></div>`+
+  h.accounts.map(a=>`<div class="box"><small>${a.name}</small><b>${fmt(a.balance)}</b></div>`).join('')+
+  `<div class="box"><small>خزنة اليوم</small><b>${h.daily?fmt(h.daily.balance):'—'}</b></div>`;
+ $('#dailyCard').innerHTML=`<b>رصيد مبلغ اليوم</b> (كاش بس)
+  ${h.daily?`<div>مبلغ اليوم ${fmt(h.daily.amount)} + وارد كاش ${fmt(h.daily.cashIn)} − منصرف كاش ${fmt(h.daily.cashOut)} = <b>${fmt(h.daily.balance)}</b></div>`:''}
+  <div class="row" style="margin-top:6px"><div><label>مبلغ اليوم</label><input id="dAmt" inputmode="decimal" value="${h.daily?h.daily.amount:''}"></div>
+  <div><label>&nbsp;</label><button class="btn2" id="dSave" style="width:100%">حفظ مبلغ اليوم</button></div></div>`;
+ $('#dSave').onclick=async()=>{await api('/api/daily',{method:'POST',body:{amount:+$('#dAmt').value,date:todayStr}});showHome();};
+}
+function chips(id,items,val){return `<div class="chips" id="${id}">`+items.map(([v,l])=>
+ `<button class="chip ${v===val?'on':''}" data-v="${v}">${l}</button>`).join('')+'</div>';}
+function chipVal(id){return document.querySelector('#'+id+' .chip.on')?.dataset.v??'';}
+function wireChips(id,cb){document.querySelectorAll('#'+id+' .chip').forEach(c=>c.onclick=()=>{
+ document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');cb&&cb();});}
+function clientPicker(prefix,preset){return `<div class="suggest"><label>اسم العميل</label>
+ <input id="${prefix}Client" autocomplete="off" placeholder="اكتب أول حرف" value="${preset?preset.name:''}">
+ <ul id="${prefix}List" class="hidden"></ul></div>`;}
+function wireClient(prefix,onPick){const inp=$('#'+prefix+'Client'),ul=$('#'+prefix+'List');let picked=presetId=null;
+ inp.oninput=async()=>{picked=null;const q=inp.value.trim();
+  const list=q?(await api('/api/clients?q='+encodeURIComponent(q))).clients:clients;
+  ul.innerHTML=list.map(c=>`<li data-id="${c.id}">${c.name} <small>(${String(c.code).padStart(3,'0')})</small></li>`).join('')+
+   (q?`<li data-new="1">➕ عميل جديد: ${q}</li>`:'');
+  ul.classList.remove('hidden');
+  ul.querySelectorAll('li').forEach(li=>li.onclick=async()=>{
+   if(li.dataset.new){const r=await api('/api/clients',{method:'POST',body:{name:q}});
+     picked=r.id;inp.value=q;clients=(await api('/api/clients')).clients;}
+   else{picked=+li.dataset.id;inp.value=li.textContent.replace(/\s*\(\d+\)\s*$/,'');}
+   ul.classList.add('hidden');onPick&&onPick(picked);});};
+ return ()=>picked;}
+function txTable(list){const ti=list.filter(t=>t.kind==='in').reduce((s,t)=>s+t.amount,0),
+ to=list.filter(t=>t.kind==='out').reduce((s,t)=>s+t.amount,0);
+ return `<table><thead><tr><th>التاريخ</th><th>العميل</th><th>وارد</th><th>منصرف</th><th>الخزنة</th><th>الملاحظات</th></tr></thead>
+ <tbody>${list.map(t=>`<tr><td>${t.date.slice(5)}</td><td>${t.client_name}<br><small>${String(t.client_code).padStart(3,'0')}</small></td>
+ <td class="in">${t.kind==='in'?fmt(t.amount):''}</td><td class="out">${t.kind==='out'?fmt(t.amount):''}</td>
+ <td>${t.account_name}</td><td>${t.notes||''}</td></tr>`).join('')||'<tr><td colspan="6">مفيش حركات</td></tr>'}</tbody>
+ <tfoot><tr><td colspan="2">الإجمالي</td><td>${fmt(ti)}</td><td>${fmt(to)}</td><td colspan="2">الصافي ${fmt(ti-to)}</td></tr></tfoot></table>`;}
+function filtersHTML(prefix){return `<div class="card">
+ ${chips(prefix+'Kind',[['','الكل'],['in','وارد'],['out','منصرف']],'')}
+ <div class="row"><div><label>الخزنة / الحساب</label><select id="${prefix}Acc"><option value="">الكل</option>
+ ${accounts.map(a=>`<option value="${a.id}">${a.name}</option>`).join('')}</select></div>
+ <div><label>بحث بالاسم أو الكود أو الملاحظة</label><input id="${prefix}Q"></div></div>
+ <div class="row"><div><label>من يوم</label><input type="date" id="${prefix}From"></div>
+ <div><label>ليوم</label><input type="date" id="${prefix}To"></div></div>
+ <button class="btn2" id="${prefix}Today">النهارده بس</button>
+ <button class="btn" id="${prefix}Go" style="margin-top:8px">هات النتيجة</button></div>
+ <div id="${prefix}Out"></div>`;}
+function wireFilters(prefix,run){wireChips(prefix+'Kind');
+ $('#'+prefix+'Today').onclick=()=>{$('#'+prefix+'From').value=todayStr;$('#'+prefix+'To').value=todayStr;run();};
+ $('#'+prefix+'Go').onclick=run;}
+function filterQuery(prefix){const p=new URLSearchParams();
+ const k=chipVal(prefix+'Kind');if(k)p.set('kind',k);
+ const a=$('#'+prefix+'Acc').value;if(a)p.set('account_id',a);
+ const q=$('#'+prefix+'Q').value.trim();if(q)p.set('q',q);
+ const f=$('#'+prefix+'From').value,t=$('#'+prefix+'To').value;
+ if(f)p.set('from',f);if(t)p.set('to',t);return p;}
+
+async function openView(v){await loadRefs();
+ $('#home').classList.add('hidden');$('#view').classList.remove('hidden');const B=$('#viewBody');
+ if(v==='entry-in'||v==='entry-out'){const kind=v==='entry-in'?'in':'out';
+  B.innerHTML=`<div class="card"><h3>تسجيل ${kind==='in'?'وارد':'منصرف'}</h3>
+   <div class="row"><div>${clientPicker('e')}</div><div><label>ملاحظات المبلغ (اختياري)</label><input id="eNotes"></div></div>
+   <div class="row"><div><label>الخزنة</label>${chips('eAcc',accounts.map(a=>[String(a.id),a.name]),String(accounts[0].id))}</div>
+   <div><label>التاريخ</label><input type="date" id="eDate" value="${todayStr}"></div></div>
+   <label>المبلغ</label><input id="eAmt" inputmode="decimal">
+   <p class="err" id="eErr"></p><p class="ok" id="eOk"></p>
+   <button class="btn" id="eSave">حفظ</button></div>`;
+  wireChips('eAcc');const getClient=wireClient('e');
+  $('#eSave').onclick=async()=>{try{const cid=getClient();
+    if(!cid)throw new Error('لازم تختار عميل من القايمة');
+    await api('/api/tx',{method:'POST',body:{client_id:cid,account_id:+chipVal('eAcc'),kind,
+     amount:+$('#eAmt').value,date:$('#eDate').value,notes:$('#eNotes').value}});
+    $('#eOk').textContent=`اتسجل ${kind==='in'?'وارد':'منصرف'} ${fmt($('#eAmt').value)} بتاريخ ${$('#eDate').value}`;
+    $('#eErr').textContent='';$('#eAmt').value='';$('#eNotes').value='';$('#eDate').value=todayStr;
+   }catch(e){$('#eErr').textContent=e.message;}};return;}
+ if(v==='search'){B.innerHTML='<h3>بحث في الخزنة</h3>'+filtersHTML('s');
+  wireFilters('s',async()=>{const d=await api('/api/tx?'+filterQuery('s'));
+   $('#sOut').innerHTML=txTable(d.tx);});return;}
+ if(v==='movement'){B.innerHTML='<h3>حركة الخزينة</h3>'+filtersHTML('m');
+  wireFilters('m',async()=>{const p=filterQuery('m');
+   if(!p.get('from'))p.set('from',todayStr);if(!p.get('to'))p.set('to',p.get('from'));
+   const d=await api('/api/movement?'+p);const s=d.statement;
+   const row=(n,r)=>`<tr><td>${n}</td><td class="in">${fmt(r.in)}</td><td class="out">${fmt(r.out)}</td><td>${fmt(r.net)}</td><td><b>${fmt(r.end)}</b></td></tr>`;
+   $('#mOut').innerHTML=`<div class="card"><b>بيان الإجمالي</b>
+    <table><thead><tr><th>البند</th><th>وارد</th><th>منصرف</th><th>صافي</th><th>رصيد آخر الفترة</th></tr></thead>
+    <tbody>${row('إجمالي الخزنة',s.total)}${s.rows.map(r=>row(r.name,r)).join('')}
+    ${s.dayBox?row('خزنة اليوم ('+s.dayBox.days+' يوم)',s.dayBox):''}</tbody></table></div>`+txTable(d.tx);});
+  $('#mGo').click();return;}
+ if(v==='clients'){B.innerHTML=`<h3>العملاء</h3><div class="card">
+   <div class="row"><div><label>عميل جديد</label><input id="cName"></div>
+   <div><label>&nbsp;</label><button class="btn2" id="cAdd" style="width:100%">إضافة عميل</button></div></div>
+   <label>بحث بأول حرف أو الكود</label><input id="cQ"></div><div id="cOut"></div>`;
+  const render=async()=>{const q=$('#cQ').value.trim();
+   const list=(await api('/api/clients'+(q?'?q='+encodeURIComponent(q):''))).clients;
+   $('#cOut').innerHTML='<table><thead><tr><th>الكود</th><th>العميل</th><th>وارد</th><th>منصرف</th><th></th></tr></thead><tbody>'+
+    list.map(c=>`<tr><td>${String(c.code).padStart(3,'0')}</td><td>${c.name}</td><td class="in">${fmt(c.in)}</td>
+    <td class="out">${fmt(c.out)}</td><td><button class="btn2" data-del="${c.id}">حذف</button></td></tr>`).join('')+'</tbody></table>';
+   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{try{
+     await api('/api/clients/delete',{method:'POST',body:{id:+b.dataset.del}});render();}
+    catch(e){alert(e.message);}});};
+  $('#cQ').oninput=render;$('#cAdd').onclick=async()=>{try{
+   await api('/api/clients',{method:'POST',body:{name:$('#cName').value}});$('#cName').value='';render();}
+   catch(e){alert(e.message);}};render();return;}
+ if(v==='accounts'){const h=await api('/api/home');
+  B.innerHTML='<h3>الحسابات</h3>'+h.accounts.map(a=>`<div class="card"><b>${a.name}</b> — الرصيد ${fmt(a.balance)}
+   <div class="row"><div><label>رصيد بداية العمل</label><input id="op${a.id}" inputmode="decimal" value="${a.opening}"></div>
+   <div><label>تاريخ البداية</label><input type="date" id="opd${a.id}" value="${a.opening_date||todayStr}"></div></div>
+   <button class="btn2" data-op="${a.id}">حفظ رصيد البداية</button></div>`).join('')+
+   `<div class="card"><b>إضافة حساب</b><div class="row"><div><label>اسم الحساب (بنك/محفظة)</label><input id="naName"></div>
+   <div><label>رصيد بداية العمل</label><input id="naOp" inputmode="decimal" value="0"></div></div>
+   <button class="btn" id="naAdd">إضافة حساب</button></div>`;
+  document.querySelectorAll('[data-op]').forEach(b=>b.onclick=async()=>{
+   await api('/api/accounts/opening',{method:'POST',body:{id:+b.dataset.op,
+    opening:+$('#op'+b.dataset.op).value,opening_date:$('#opd'+b.dataset.op).value}});openView('accounts');});
+  $('#naAdd').onclick=async()=>{await api('/api/accounts',{method:'POST',
+   body:{name:$('#naName').value,opening:+$('#naOp').value}});openView('accounts');};return;}
+ if(v==='edit'){B.innerHTML='<h3>التعديل</h3>'+filtersHTML('x');
+  wireFilters('x',async()=>{const d=await api('/api/tx?'+filterQuery('x'));
+   $('#xOut').innerHTML=txTable(d.tx)+d.tx.map(t=>`<div class="card">
+    <b>${t.client_name}</b> — ${t.kind==='in'?'وارد':'منصرف'} ${fmt(t.amount)} — ${t.account_name} — ${t.date}
+    <button class="btn2" data-edit="${t.id}">تعديل الحركة</button>
+    <button class="btn2" data-del="${t.id}">حذف</button><div id="xf${t.id}"></div></div>`).join('');
+   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(confirm('متأكد من حذف الحركة؟')){await api('/api/tx/delete',{method:'POST',body:{id:+b.dataset.del}});$('#xGo').click();}});
+   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    const t=d.tx.find(x=>x.id==b.dataset.edit);const F=$('#xf'+t.id);
+    F.innerHTML=`<div class="row"><div>${clientPicker('xf'+t.id,{name:t.client_name})}</div>
+     <div><label>الملاحظات</label><input id="xn${t.id}" value="${t.notes||''}"></div></div>
+     <div class="row"><div><label>النوع</label>${chips('xk'+t.id,[['in','وارد'],['out','منصرف']],t.kind)}</div>
+     <div><label>التاريخ</label><input type="date" id="xd${t.id}" value="${t.date}"></div></div>
+     <div class="row"><div><label>الخزنة</label><select id="xa${t.id}">${accounts.map(a=>
+      `<option value="${a.id}" ${a.id===t.account_id?'selected':''}>${a.name}</option>`).join('')}</select></div>
+     <div><label>المبلغ</label><input id="xm${t.id}" inputmode="decimal" value="${t.amount}"></div></div>
+     <button class="btn" id="xs${t.id}">حفظ التعديل</button>`;
+    wireChips('xk'+t.id);const getC=wireClient('xf'+t.id);
+    $('#xs'+t.id).onclick=async()=>{const nk=chipVal('xk'+t.id);
+     if(nk!==t.kind&&!confirm(`الحركة هتبقى ${nk==='in'?'وارد':'منصرف'} بدل ${t.kind==='in'?'وارد':'منصرف'}، والرصيد هيتغير بضعف المبلغ (${fmt(2*t.amount)}). متأكد؟`))return;
+     await api('/api/tx/edit',{method:'POST',body:{id:t.id,client_id:getC()||t.client_id,
+      account_id:+$('#xa'+t.id).value,kind:nk,amount:+$('#xm'+t.id).value,
+      date:$('#xd'+t.id).value,notes:$('#xn'+t.id).value}});
+     $('#xGo').click();};});});
+  $('#xGo').click();return;}
+ if(v==='daftar'){B.innerHTML=`<h3>الدفتر</h3><div class="card">
+   <label>صوّر صفحة الدفتر أو ارفعها من المعرض</label>
+   <input type="file" accept="image/*" capture="environment" id="pgFile">
+   <p id="pgMsg"></p></div><div id="pgOut"></div>`;
+  const render=async()=>{const d=await api('/api/pages');
+   if(!d.ai)$('#pgMsg').innerHTML='<span class="badge">قراءة الذكاء الاصطناعي هتشتغل بعد ربط مفتاح القراءة على الخادم — دلوقتي الصفحة بتتحفظ وتدخل قيودها يدويًا جنب الصورة للاعتماد</span>';
+   $('#pgOut').innerHTML=d.pages.map(pg=>`<div class="card"><b>صفحة ${pg.id}</b> — ${pg.status} — ${pg.created}
+    <img class="page" src="/api/pages/img/${pg.id}" data-auth>
+    ${pg.entries.map(e=>`<div>${e.kind==='in'?'وارد':'منصرف'}: ${e.client_name} — ${fmt(e.amount)} — ${e.date}
+      ${e.unclear?'<span class="badge">غير مؤكد: '+e.unclear_reason+'</span>':''}
+      ${e.approved?'<span class="ok">معتمد</span>':`<button class="btn2" data-edel="${e.id}">حذف</button>`}</div>`).join('')}
+    <div class="row"><div><label>اسم العميل</label><input id="peName${pg.id}"></div>
+    <div><label>الملاحظات</label><input id="peNotes${pg.id}"></div></div>
+    <div class="row"><div><label>النوع</label>${chips('peK'+pg.id,[['in','وارد'],['out','منصرف']],'in')}</div>
+    <div><label>التاريخ</label><input type="date" id="peDate${pg.id}" value="${todayStr}"></div></div>
+    <div class="row"><div><label>الخزنة</label><select id="peAcc${pg.id}">${accounts.map(a=>
+      `<option value="${a.id}">${a.name}</option>`).join('')}</select></div>
+    <div><label>المبلغ</label><input id="peAmt${pg.id}" inputmode="decimal"></div></div>
+    <button class="btn2" data-eadd="${pg.id}">إضافة قيد</button>
+    <div class="chips" style="margin-top:8px">
+     <button class="chip" data-appr="${pg.id}" data-k="">اعتماد الكل</button>
+     <button class="chip" data-appr="${pg.id}" data-k="in">اعتماد الوارد بس</button>
+     <button class="chip" data-appr="${pg.id}" data-k="out">اعتماد المنصرف بس</button></div></div>`).join('');
+   document.querySelectorAll('img[data-auth]').forEach(async img=>{
+    const r=await fetch(img.getAttribute('src'),{headers:{Authorization:'Bearer '+token}});
+    img.src=URL.createObjectURL(await r.blob());});
+   d.pages.forEach(pg=>wireChips('peK'+pg.id));
+   document.querySelectorAll('[data-eadd]').forEach(b=>b.onclick=async()=>{const id=b.dataset.eadd;
+    await api('/api/pages/entry',{method:'POST',body:{page_id:+id,client_name:$('#peName'+id).value,
+     kind:chipVal('peK'+id),amount:+$('#peAmt'+id).value,date:$('#peDate'+id).value,
+     account_id:+$('#peAcc'+id).value,notes:$('#peNotes'+id).value}});render();});
+   document.querySelectorAll('[data-edel]').forEach(b=>b.onclick=async()=>{
+    await api('/api/pages/entry/delete',{method:'POST',body:{id:+b.dataset.edel}});render();});
+   document.querySelectorAll('[data-appr]').forEach(b=>b.onclick=async()=>{
+    const r=await api('/api/pages/approve',{method:'POST',body:{page_id:+b.dataset.appr,kind:b.dataset.k||undefined}});
+    alert(`اتعتمد ${r.approved} قيد، وفاضل ${r.left} (غير المؤكد ما بيعديش لحد ما يتصحح)`);render();});};
+  $('#pgFile').onchange=()=>{const f=$('#pgFile').files[0];if(!f)return;
+   const rd=new FileReader();rd.onload=async()=>{
+    await api('/api/pages',{method:'POST',body:{image:rd.result}});render();};
+   rd.readAsDataURL(f);};
+  render();return;}
+}
+if(token)showHome().catch(()=>{localStorage.removeItem('khazna_token');token=null;});
+</script></body></html>
