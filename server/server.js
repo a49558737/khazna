@@ -231,7 +231,7 @@ function userRoutes(req, res, b, uid, url) {
           .map(h=>`«${h.wrong}» معناها «${h.right}»`).join('؛ ');
         const prompt = `اقرأ صفحة دفتر خزينة مكتوبة بخط اليد بالعربية. استخرج كل حركة: اسم العميل، النوع (in وارد / out منصرف)، المبلغ رقمًا، التاريخ بصيغة YYYY-MM-DD (لو مش مكتوب استخدم ${today()})، الخزنة (cash كاش / vodafone فودافون كاش، الافتراضي cash)، ملاحظات. لو أي جزء مش واضح متخمنش: حط unclear=true وسبب في unclear_reason. أسماء عملاء معروفين: ${clients||'لا يوجد'}. تصحيحات خط سابقة: ${hw||'لا يوجد'}. رد JSON فقط: {"entries":[{"client_name":"","kind":"in","amount":0,"date":"","account":"cash","notes":"","unclear":false,"unclear_reason":""}]}`;
         let text=null,lastErr='';
-        for (const model of ['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash']){
+        for (const model of ['gemini-3.8-flash','gemini-3.8-flash-lite','gemini-2.5-flash']){
           const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
             method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},
             body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:img}}]}],
