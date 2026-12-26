@@ -230,13 +230,18 @@ function userRoutes(req, res, b, uid, url) {
         const hw = db.prepare('SELECT wrong,right FROM handwriting WHERE user_id=? ORDER BY id DESC LIMIT 50').all(uid)
           .map(h=>`«${h.wrong}» معناها «${h.right}»`).join('؛ ');
         const prompt = `اقرأ صفحة دفتر خزينة مكتوبة بخط اليد بالعربية. استخرج كل حركة: اسم العميل، النوع (in وارد / out منصرف)، المبلغ رقمًا، التاريخ بصيغة YYYY-MM-DD (لو مش مكتوب استخدم ${today()})، الخزنة (cash كاش / vodafone فودافون كاش، الافتراضي cash)، ملاحظات. لو أي جزء مش واضح متخمنش: حط unclear=true وسبب في unclear_reason. أسماء عملاء معروفين: ${clients||'لا يوجد'}. تصحيحات خط سابقة: ${hw||'لا يوجد'}. رد JSON فقط: {"entries":[{"client_name":"","kind":"in","amount":0,"date":"","account":"cash","notes":"","unclear":false,"unclear_reason":""}]}`;
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+process.env.GEMINI_API_KEY,{
-          method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:img}}]}],
-            generationConfig:{response_mime_type:'application/json'}})});
-        const d = await r.json();
-        const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) return json(res,502,{error:'القراءة فشلت، جرب تاني'});
+        let text=null,lastErr='';
+        for (const model of ['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash']){
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+            method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},
+            body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:img}}]}],
+              generationConfig:{response_mime_type:'application/json'}})});
+          const d = await r.json().catch(()=>({}));
+          text = d.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) break;
+          lastErr = model+' '+r.status+' '+(d.error?.message||'');
+        }
+        if (!text) return json(res,502,{error:'القراءة فشلت: '+lastErr});
         const entries = JSON.parse(text).entries||[];
         const accs = db.prepare('SELECT * FROM accounts WHERE user_id=? ORDER BY id').all(uid);
         db.prepare('DELETE FROM page_entries WHERE page_id=? AND user_id=? AND approved=0').run(pg.id,uid);
