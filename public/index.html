@@ -242,7 +242,9 @@ async function openView(v){await loadRefs();
   $('#xGo').click();return;}
  if(v==='daftar'){B.innerHTML=`<h3>الدفتر</h3><div class="card">
    <label>صوّر صفحة الدفتر أو ارفعها من المعرض</label>
-   <input type="file" accept="image/*" capture="environment" id="pgFile">
+   <div class="row"><button class="btn" id="pgCam">📷 الكاميرا</button><button class="btn2" id="pgGal">🖼️ المعرض</button></div>
+   <input type="file" accept="image/*" capture="environment" id="pgFile" style="display:none">
+   <input type="file" accept="image/*" id="pgFileGal" style="display:none">
    <p id="pgMsg"></p></div><div id="pgOut"></div>`;
   const render=async()=>{const d=await api('/api/pages');
    if(!d.ai)$('#pgMsg').innerHTML='<span class="badge">قراءة الذكاء الاصطناعي هتشتغل بعد ربط مفتاح القراءة على الخادم — دلوقتي الصفحة بتتحفظ وتدخل قيودها يدويًا جنب الصورة للاعتماد</span>';
@@ -280,10 +282,14 @@ async function openView(v){await loadRefs();
    document.querySelectorAll('[data-appr]').forEach(b=>b.onclick=async()=>{
     const r=await api('/api/pages/approve',{method:'POST',body:{page_id:+b.dataset.appr,kind:b.dataset.k||undefined}});
     alert(`اتعتمد ${r.approved} قيد، وفاضل ${r.left} (غير المؤكد ما بيعديش لحد ما يتصحح)`);render();});};
-  $('#pgFile').onchange=()=>{const f=$('#pgFile').files[0];if(!f)return;
+  const upPg=inp=>{const f=inp.files[0];if(!f)return;
    const rd=new FileReader();rd.onload=async()=>{
     await api('/api/pages',{method:'POST',body:{image:rd.result}});render();};
    rd.readAsDataURL(f);};
+  $('#pgFile').onchange=()=>upPg($('#pgFile'));
+  $('#pgFileGal').onchange=()=>upPg($('#pgFileGal'));
+  $('#pgCam').onclick=()=>$('#pgFile').click();
+  $('#pgGal').onclick=()=>$('#pgFileGal').click();
   render();return;}
 }
 if(token)showHome().catch(()=>{localStorage.removeItem('khazna_token');token=null;});
